@@ -79,7 +79,7 @@ func (p Provisioner) Provision(ctx context.Context, a Account) (Report, error) {
 }
 
 func (p Provisioner) linkShared(a Account, r *Report) error {
-	main := p.Store.MainDir(a.Spec)
+	main := p.Store.MainState(a.Spec)
 	l := linker{relink: p.Relink, now: p.Now}
 	if l.now.IsZero() {
 		l.now = time.Now()
@@ -101,7 +101,7 @@ func (p Provisioner) linkShared(a Account, r *Report) error {
 // main's: what Provision keeps and Relink moves aside. Nothing is changed.
 func (p Provisioner) Conflicts(a Account) []string {
 	var out []string
-	main := p.Store.MainDir(a.Spec)
+	main := p.Store.MainState(a.Spec)
 	check := func(src, dst string) {
 		if _, err := os.Stat(src); err != nil || linksTo(dst, src) {
 			return
@@ -301,7 +301,7 @@ func (s Store) RefreshShared(a Account) Refresh {
 	if a.IsMain() || !fsx.IsDir(a.Dir) {
 		return out
 	}
-	main := s.MainDir(a.Spec)
+	main := s.MainState(a.Spec)
 	sources := map[string]string{}
 	for _, item := range a.Spec.Shared {
 		sources[item] = filepath.Join(main, item)

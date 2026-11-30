@@ -345,6 +345,9 @@ func (a *app) planAdd(input string, o addOptions) (*addPlan, error) {
 	if o.with != nil {
 		p.options = o.with
 	}
+	if settingsFormat(acct.Spec) == nil {
+		p.profile, p.options = "", nil // no settings of its own (agy until its profiles exist)
+	}
 	if p.isNew {
 		p.shared = a.sharedNames(acct.Spec)
 	}
@@ -500,6 +503,7 @@ func (a *app) applyAdd(p *addPlan, r addReporter) (addResult, error) {
 	}
 	a.cache.Forget(acct.Label())
 	switch {
+	case settingsFormat(acct.Spec) == nil:
 	case p.isNew || srep.Created || srep.Backup != "":
 		what := "settings from " + acct.Provider + "/" + account.Main
 		if mainAcct, _ := a.store.MainOf(acct.Provider + "/" + account.Main); !fsx.IsFile(account.SettingsPath(mainAcct)) {
@@ -675,6 +679,8 @@ func (a *app) addLogin(p *addPlan, r addReporter, res *addResult) {
 	a.cache.Forget(acct.Label())
 	if err != nil {
 		r.warn(fmt.Sprintf("login did not finish (%v); run: %s account login %s", err, a.cmd, acct.Label()))
+	} else if msg := sharedLogin(p.ag, acct); msg != "" {
+		r.warn(msg)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), authTimeout)
 	p.status, _ = p.ag.Auth(ctx, acct.ConfigDir())
@@ -735,7 +741,9 @@ func (a *app) planLines(p *addPlan) [][2]string {
 				settings += " from the " + p.profile + " profile"
 			}
 		}
-		lines = append(lines, [2]string{"settings", settings})
+		if settingsFormat(acct.Spec) != nil {
+			lines = append(lines, [2]string{"settings", settings})
+		}
 	}
 	lines = append(lines, [2]string{"guard", a.plannedGuard(acct)})
 	if statusLineOf(acct.Spec) != nil {
@@ -952,7 +960,7 @@ func (a *app) guardLine(acct account.Account, ag provider.Agent, justInstalled b
 
 // sharedNames lists what main shares with every account, by name.
 func (a *app) sharedNames(spec provider.Spec) []string {
-	main := a.store.MainDir(spec)
+	main := a.store.MainState(spec)
 	var out []string
 	for _, item := range slices.Sorted(maps.Keys(spec.SharedPerEntry)) {
 		if fsx.IsDir(filepath.Join(main, item)) {

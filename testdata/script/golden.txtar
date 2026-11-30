@@ -89,11 +89,11 @@ tree home/.config/squadrn
 cmp stdout layout-config.txt
 
 -- help-root.txt --
-Squadrn runs coding agents (today: Claude Code, Codex CLI and Gemini CLI) as one of several accounts
-on this machine.
+Squadrn runs coding agents (today: Claude Code, Codex CLI, Gemini CLI and Antigravity CLI) as one of
+several accounts on this machine.
 
 Accounts are provider/name: claude/main is ~/.claude, claude/personal is ~/.claude-personal,
-codex/work is ~/.codex-work, gemini/work is ~/.gemini-work.
+codex/work is ~/.codex-work, gemini/work is ~/.gemini-work, agy/work is ~/.agy-work.
 
 Usage:
   srn [<account>] [<command> | agent args... | -- prompt] [flags]
@@ -204,7 +204,7 @@ Flags:
       --no-login          do not log in and do not ask
       --no-usage          do not track usage limits and do not ask
       --profile string    settings profile: minimal, standard, strict (default: default_profile, else standard)
-  -p, --provider string   agent CLI: claude, codex, gemini (or provider/ in the name)
+  -p, --provider string   agent CLI: claude, codex, gemini, agy (or provider/ in the name)
       --usage             track usage limits in the status line without asking
       --with strings      opt-in settings, repeatable or comma separated: privacy, no-attribution
   -y, --yes               do not ask; use the defaults and the flags given

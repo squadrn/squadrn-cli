@@ -62,8 +62,17 @@ func (a Account) IsMain() bool { return a.Name == Main }
 
 // StateDir is where the CLI keeps the account's state: Dir, or Dir/Spec.StateDir for a
 // secondary account of a CLI whose ConfigEnv names a home (Gemini: ~/.gemini-work/.gemini).
+// Main's is ~/Spec.MainState when the provider has one (agy: ~/.gemini, while its Dir is
+// ~/.gemini/antigravity-cli).
 func (a Account) StateDir() string {
-	if a.IsMain() || a.Spec.StateDir == "" {
+	if a.IsMain() {
+		rel := filepath.FromSlash(a.Spec.MainDir)
+		if a.Spec.MainState == "" || !strings.HasSuffix(a.Dir, string(filepath.Separator)+rel) {
+			return a.Dir
+		}
+		return filepath.Join(strings.TrimSuffix(a.Dir, rel), filepath.FromSlash(a.Spec.MainState))
+	}
+	if a.Spec.StateDir == "" {
 		return a.Dir
 	}
 	return filepath.Join(a.Dir, a.Spec.StateDir)
@@ -165,6 +174,9 @@ func NewStore() (Store, error) {
 // MainDir is the main account dir of a provider (~/.claude for claude).
 func (s Store) MainDir(spec provider.Spec) string { return filepath.Join(s.Home, spec.MainDir) }
 
+// MainState is the main account's state dir: MainDir, or ~/Spec.MainState (agy: ~/.gemini).
+func (s Store) MainState(spec provider.Spec) string { return s.account(spec, Main).StateDir() }
+
 // mcpConfig is the provider's main-account file holding user-scope MCP servers.
 func (s Store) mcpConfig(spec provider.Spec) string { return filepath.Join(s.Home, spec.MCPConfig) }
 
@@ -176,13 +188,32 @@ func (s Store) account(spec provider.Spec, name string) Account {
 	return Account{Ref: Ref{Provider: spec.ID, Name: name}, Spec: spec, Dir: dir}
 }
 
-// exists: the default provider's main always exists; another main needs its dir; every other
-// account needs its dir with Marker.
+// exists: the default provider's main always exists; another main needs its dir, holding more
+// than what other CLIs keep there (Spec.MainOthers); every other account needs its dir with
+// Marker.
 func (s Store) exists(a Account) bool {
 	if a.IsMain() {
-		return a.Provider == s.defaultProvider() || fsx.IsDir(a.Dir)
+		return a.Provider == s.defaultProvider() || fsx.IsDir(a.Dir) && !onlyOthers(a.Dir, a.Spec.MainOthers)
 	}
 	return fsx.IsDir(a.Dir) && fsx.IsFile(filepath.Join(a.Dir, Marker))
+}
+
+// onlyOthers reports whether dir holds nothing but entries named in others (another CLI's files
+// in a shared dir: ~/.gemini of agy alone is no Gemini CLI account). An empty dir is one's own.
+func onlyOthers(dir string, others []string) bool {
+	if len(others) == 0 {
+		return false
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) == 0 {
+		return false
+	}
+	for _, e := range entries {
+		if !slices.Contains(others, e.Name()) {
+			return false
+		}
+	}
+	return true
 }
 
 // Mark records a's dir as managed by squadrn.
@@ -233,6 +264,9 @@ func (s Store) Adopt(input string) (Account, error) {
 // ByConfigDir is the account of spec whose config dir is dir, as the provider's ConfigEnv names
 // it; "" is the main account.
 func (s Store) ByConfigDir(spec provider.Spec, dir string) (Account, bool) {
+	if spec.HomeEnv && dir != "" && fsx.SamePath(dir, s.Home) {
+		dir = "" // HOME is always set: the user's own is the main account
+	}
 	accts, err := s.List()
 	if err != nil {
 		return Account{}, false

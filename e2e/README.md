@@ -77,7 +77,16 @@ squadrn uses (`account/read`, `account/rateLimits/read` from `.limits`, `hooks/l
 `.gemini/`. Gemini has no auth commands: `--version` prints the bare version, `--skip-trust` is the
 login (writes `oauth_creds.json` and `google_accounts.json`), and status is read by squadrn from
 those files. A leading `--policy <file>` (a profile's policy) is shown in a session's args and skipped
-otherwise. A session still carrying `GEMINI_FORCE_ENCRYPTED_FILE_STORAGE` logs it.
+otherwise. A session still carrying `GEMINI_FORCE_ENCRYPTED_FILE_STORAGE` logs it. `--version`
+creates the state dir, as Gemini CLI does.
+
+`agy` (`fakeagent.Agy`) is an account's `HOME`: `~/.agy-<name>`, whose parent is the real home
+(`calls.log` and `held.txt` go there), or the user's own (main); every run creates
+`.gemini/antigravity-cli` there, as agy does. `-p /usage --output-format text` is the login (writes
+the account's `antigravity-oauth-token`, or for main or with `FAKE_AGY_KEYRING` the shared
+`~/.fake-agy-keyring`); `-p /usage --output-format json` answers `"status":"SUCCESS"` when logged
+in, else prints `Authentication required` on stderr and waits 60 s like agy. A session prints its
+home and the restored variables (`GIT_CONFIG_GLOBAL`, `GH_CONFIG_DIR`, …).
 
 ### Adding the fake of a new provider
 

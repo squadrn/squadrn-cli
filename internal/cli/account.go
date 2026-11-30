@@ -154,6 +154,9 @@ func (a *app) accountLogin(input string) error {
 	if err != nil {
 		return err
 	}
+	if msg := sharedLogin(ag, acct); msg != "" {
+		a.warnf("%s", msg)
+	}
 	s, err := ag.Auth(context.Background(), acct.ConfigDir())
 	if err != nil || !s.LoggedIn {
 		return fmt.Errorf("%s is still not logged in; try again: %s account login %s", acct.Label(), a.cmd, acct.Label())
@@ -176,6 +179,12 @@ func (a *app) accountLogout(input string) error {
 		return err
 	}
 	a.cache.Forget(acct.Label())
+	if lh, ok := ag.(provider.LogoutHinter); ok {
+		if h := lh.LogoutHint(acct.ConfigDir()); h != "" {
+			a.out("%s: %s\n", acct.Label(), h)
+			return nil
+		}
+	}
 	if fl, ok := ag.(provider.FileLogout); ok {
 		moved, err := a.store.TrashFiles(acct, fl.LogoutFiles(acct.ConfigDir()), a.now())
 		if err != nil {
@@ -191,6 +200,19 @@ func (a *app) accountLogout(input string) error {
 	}
 	a.out("logged out %s\n", acct.Label())
 	return nil
+}
+
+// sharedLogin says, after a login of a secondary account that finished, when the CLI kept it
+// where every account shares it (an OS keyring; CredentialStore); "" otherwise.
+func sharedLogin(ag provider.Agent, acct account.Account) string {
+	cs, ok := ag.(provider.CredentialStore)
+	if !ok || acct.IsMain() {
+		return ""
+	}
+	if err := cs.CheckCredentials(acct.ConfigDir()); err != nil {
+		return acct.Label() + " may share its login with other accounts: " + err.Error()
+	}
+	return ""
 }
 
 // runLogin runs the CLI's login for acct, after the hint of a CLI whose login is a session that

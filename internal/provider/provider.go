@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -38,14 +39,25 @@ type Spec struct {
 	Name   string // product name for messages
 	Binary string // CLI name on PATH
 	// MainDir is the main account's config dir relative to home; other accounts live in
-	// DirPrefix+<name>, e.g. ~/.claude and ~/.claude-personal.
+	// DirPrefix+<name>, e.g. ~/.claude and ~/.claude-personal. The main account exists when
+	// MainDir does.
 	MainDir   string
 	DirPrefix string
+	// MainState is the main account's state dir relative to home when it is not MainDir (agy:
+	// MainDir .gemini/antigravity-cli proves the account, its state is .gemini).
+	MainState string
+	// MainOthers are entries of MainDir that other CLIs keep there (agy in ~/.gemini): a MainDir
+	// holding nothing else is not this provider's main account.
+	MainOthers []string
 	// ConfigEnv selects an account's config dir. It must be unset for the main account.
 	ConfigEnv string
+	// HomeEnv: ConfigEnv is the home dir itself (agy has no config-dir variable, so an account is
+	// run with HOME set to its dir); the main account runs with the user's own.
+	HomeEnv bool
 	// StateDir is where the CLI keeps its state inside a secondary account's dir, for a CLI whose
 	// ConfigEnv names a home rather than the state dir itself (Gemini: GEMINI_CLI_HOME holds
-	// .gemini/). "" means the account dir is the state dir; main's dir always is.
+	// .gemini/). "" means the account dir is the state dir; main's dir always is, unless
+	// MainState says otherwise.
 	StateDir string
 	// MCPConfig is the main account's file holding user-scope MCP servers, relative to home.
 	MCPConfig string
@@ -288,6 +300,12 @@ type FileLogout interface {
 	LogoutFiles(configDir string) []string
 }
 
+// LogoutHinter is an Agent that cannot log some accounts out (agy's main account, whose login is
+// in the OS keyring): LogoutHint says what to do instead, "" when squadrn can log it out.
+type LogoutHinter interface {
+	LogoutHint(configDir string) string
+}
+
 // LoginHinter is an Agent whose login is an interactive session that does not end by itself:
 // squadrn prints LoginHint before it starts.
 type LoginHinter interface {
@@ -520,9 +538,11 @@ var Gemini = Spec{
 	Binary:    "gemini",
 	MainDir:   ".gemini",
 	DirPrefix: ".gemini-",
-	ConfigEnv: "GEMINI_CLI_HOME",
-	StateDir:  ".gemini",
-	Settings:  "settings.json",
+	// Antigravity CLI keeps its state in ~/.gemini too, and reads GEMINI.md (ADR 0016).
+	MainOthers: []string{"antigravity-cli", "config", "GEMINI.md"},
+	ConfigEnv:  "GEMINI_CLI_HOME",
+	StateDir:   ".gemini",
+	Settings:   "settings.json",
 	// Never shared: credentials, installation_id, projects.json, tmp/, history/, the trust files
 	// (the CLI rewrites them), policies/ (would apply to every account) and extensions/.
 	Shared:         []string{"GEMINI.md", "commands", "agents"},
@@ -548,7 +568,27 @@ var Gemini = Spec{
 	Caps:            Caps{Worktree: true, Plugins: true, SharedMCP: true},
 }
 
-var registry = []Spec{Claude, Codex, Gemini}
+// Antigravity is Google's Antigravity CLI (ADR 0016). It has no config-dir variable: an account
+// is ~/.agy-<name>, run with HOME set to it, holding the CLI's state in its .gemini/; main is the
+// user's own home, whose ~/.gemini it shares with Gemini CLI's main account. No auth command:
+// a secondary account's login is its token file.
+var Antigravity = Spec{
+	ID:          "agy",
+	Name:        "Antigravity CLI",
+	Binary:      "agy",
+	MainDir:     filepath.Join(".gemini", "antigravity-cli"),
+	MainState:   ".gemini",
+	DirPrefix:   ".agy-",
+	ConfigEnv:   "HOME",
+	HomeEnv:     true,
+	StateDir:    ".gemini",
+	Settings:    filepath.Join("antigravity-cli", "settings.json"),
+	Subcommands: []string{"acp", "agent", "agents", "changelog", "install", "mcp", "mic-serve", "models", "plugin", "plugins", "remote-control", "update"},
+	Credentials: []string{filepath.Join("antigravity-cli", "antigravity-oauth-token")},
+	InstallHint: "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+}
+
+var registry = []Spec{Claude, Codex, Gemini, Antigravity}
 
 // Default is used when an account ref names no provider and for the "main" shorthand.
 const Default = "claude"

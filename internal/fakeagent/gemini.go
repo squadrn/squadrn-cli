@@ -12,7 +12,7 @@ import (
 // state; unset, it is ~/.gemini (main). Gemini has no auth commands: the login is a session run
 // with --skip-trust, which writes oauth_creds.json and google_accounts.json (and selects
 // oauth-personal in a settings.json without comments that selects nothing) unless
-// FAKE_LOGIN_FAILS. A session whose environment still carries
+// FAKE_LOGIN_FAILS. --version creates the state dir, as the CLI does. A session whose environment still carries
 // GEMINI_FORCE_ENCRYPTED_FILE_STORAGE logs encrypted-storage=<value>.
 func Gemini(args []string) int {
 	home := os.Getenv("GEMINI_CLI_HOME")
@@ -33,6 +33,7 @@ func Gemini(args []string) int {
 	}
 	switch cmd {
 	case "--version":
+		_ = os.MkdirAll(state, 0o700) // like gemini, which creates its state dir on every run
 		v := os.Getenv("FAKE_VERSION")
 		if v == "" {
 			v = "0.70.0"

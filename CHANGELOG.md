@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `doctor`, `setup` and `account add` read each agent CLI's version in a throwaway home:
+  `gemini --version` created `~/.gemini` (and `agy --version` `~/.gemini/antigravity-cli`), which
+  made a main account appear.
+
 ## 1.0.0-rc.6
 
 - **Gemini CLI and personal accounts:** since 2026-06-18 Google refuses Gemini CLI for personal

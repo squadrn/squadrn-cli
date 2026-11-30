@@ -318,7 +318,7 @@ func (a *app) planAdd(input string, o addOptions) (*addPlan, error) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), authTimeout)
 		defer cancel()
-		out, _ := ag.Output(ctx, "", "--version")
+		out, _ := provider.Version(ctx, ag)
 		version <- provider.ParseVersion(out)
 	}()
 	login := make(chan provider.AuthStatus, 1)
@@ -368,7 +368,7 @@ func (a *app) planAddMain(acct account.Account, o addOptions) (*addPlan, error) 
 	}
 	p := &addPlan{acct: acct, ag: ag, main: true, makeDefault: o.makeDefault}
 	ctx, cancel := context.WithTimeout(context.Background(), authTimeout)
-	out, _ := ag.Output(ctx, "", "--version")
+	out, _ := provider.Version(ctx, ag)
 	p.version = provider.ParseVersion(out)
 	p.status, _ = ag.Auth(ctx, acct.ConfigDir())
 	cancel()

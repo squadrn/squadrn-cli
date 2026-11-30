@@ -276,7 +276,7 @@ func (e Env) version(ctx context.Context, spec provider.Spec) (string, []Check) 
 		return spec.Binary, nil
 	}
 	vctx, cancel := context.WithTimeout(ctx, e.Timeout)
-	b, err := ag.Output(vctx, "", "--version")
+	b, err := provider.Version(vctx, ag)
 	cancel()
 	v := strings.TrimSpace(string(b))
 	var notes []Check

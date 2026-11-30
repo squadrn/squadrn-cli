@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -596,4 +597,16 @@ func ParseVersion(out []byte) string {
 		return m[1]
 	}
 	return ""
+}
+
+// Version runs `<cli> --version` in a throwaway account dir that is removed afterwards: a CLI
+// that creates its state dir on every run (gemini ~/.gemini, agy ~/.gemini/antigravity-cli)
+// would otherwise create the main account in the user's home.
+func Version(ctx context.Context, r Runner) ([]byte, error) {
+	dir, err := os.MkdirTemp("", "squadrn-version-")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	return r.Output(ctx, dir, "--version")
 }

@@ -60,7 +60,7 @@ func (a *app) detectCLIs() []detected {
 			out[i].path = p
 			if ag, err := a.agent(spec); err == nil {
 				ctx, cancel := context.WithTimeout(context.Background(), authTimeout)
-				b, _ := ag.Output(ctx, "", "--version")
+				b, _ := provider.Version(ctx, ag)
 				cancel()
 				out[i].version = provider.ParseVersion(b)
 			}

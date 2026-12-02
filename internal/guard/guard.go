@@ -10,6 +10,7 @@ package guard
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/squadrn/squadrn-cli/internal/config"
 )
@@ -61,6 +62,26 @@ func (g Guard) Decide(ctx context.Context, cmd, cwd string) Decision {
 	e := g.newExtractor(ctx)
 	if err := e.script(cmd, cwd, 0); err != nil {
 		return ask("the command could not be parsed, so a git push in it cannot be checked")
+	}
+	return g.verdict(ctx, e)
+}
+
+// DecideInput judges input typed into a running program, which may be a shell (agy's manage_task
+// send_input): every line counts as a command run from cwd. Input that parses as a script is
+// judged as one, so a cd on one line applies to the next; otherwise each line is judged on its
+// own, a line that does not parse asks, and what earlier lines export still carries over. The
+// most severe verdict wins.
+func (g Guard) DecideInput(ctx context.Context, input, cwd string) Decision {
+	input = strings.ReplaceAll(input, "\r\n", "\n")
+	e := g.newExtractor(ctx)
+	if e.script(input, cwd, 0) == nil {
+		return g.verdict(ctx, e)
+	}
+	e = g.newExtractor(ctx)
+	for _, line := range strings.Split(input, "\n") {
+		if e.script(line, cwd, 0) != nil {
+			e.flag(Ask, "a line of the input could not be parsed, so a git push in it cannot be checked")
+		}
 	}
 	return g.verdict(ctx, e)
 }

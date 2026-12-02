@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **Antigravity CLI (`agy`): the push guard's layer 1** ([ADR 0016](docs/adr/0016-antigravity-provider.md)
+  §5). Each agy account gets the named hook `squadrn` in its `.gemini/config/hooks.json`, a
+  `PreToolUse` hook on `run_command` and `manage_task`; the user's other named hooks are kept. It
+  judges a command line, and input typed into a running program (`send_input`) line by line, and
+  replies in agy's form: `deny`, or `force_ask`, which a cached "always allow" does not waive. Input
+  it cannot read (a renamed field included) is denied with exit 2. agy ignores a `hooks.json` it
+  cannot parse as a whole, so squadrn never writes over one, and `doctor` fails when the file does
+  not parse or agy logged `Failed to parse hooks file` since it changed. Existing agy accounts get
+  the hook on `self-update` or `account repair`. The plugin's hook shim replies in agy's form when
+  squadrn is missing, and also looks for squadrn next to the plugin, since agy runs another
+  account's hooks with `HOME` set to the account dir.
+
 ## 1.0.0-rc.7
 
 - **Antigravity CLI (`agy`)** ([ADR 0016](docs/adr/0016-antigravity-provider.md)), the core: the

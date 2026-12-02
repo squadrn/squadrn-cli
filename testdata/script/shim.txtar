@@ -14,6 +14,19 @@ stdin force.json
 exec $SHIM guard-git
 stdout 'force push is not allowed'
 
+# Next to the plugin (agy runs another account's hooks with HOME set to the account dir).
+mkdir m/plugin/bin m/bin
+cp $SHIM m/plugin/bin/squadrn-hook
+chmod 755 m/plugin/bin/squadrn-hook
+env SHIM=$WORK/m/plugin/bin/squadrn-hook
+exec sh -c 'ln -s "$(readlink home/.local/share/squadrn/bin/squadrn)" m/bin/squadrn'
+env HOME=$WORK/elsewhere
+stdin force.json
+exec $SHIM guard-git
+stdout 'force push is not allowed'
+env HOME=$WORK/home
+rm m/bin/squadrn
+
 # Without squadrn anywhere the shim denies pushes, asks about other git commands and stays out of
 # the way otherwise.
 # A denial is exit 2 with the reason on stderr, which blocks the call in every agent CLI.
@@ -43,6 +56,17 @@ stdin gemini-status.json
 stderr 'git commands cannot be checked'
 stdin gemini-ls.json
 exec $SHIM guard-git --no-ask --agent gemini
+! stdout .
+# agy reads its own reply: a denial (also exit 2) and force_ask.
+stdin force.json
+! exec $SHIM guard-git --agent agy
+stdout '^\{"decision":"deny","reason":"squadrn guard: squadrn is not installed, so git push is blocked.'
+stderr 'git push is blocked'
+stdin status.json
+exec $SHIM guard-git --agent agy
+stdout '^\{"decision":"force_ask",'
+stdin ls.json
+exec $SHIM guard-git --agent agy
 ! stdout .
 stdin force.json
 exec $SHIM notify Test

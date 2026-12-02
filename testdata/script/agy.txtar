@@ -85,6 +85,41 @@ stdout '✓ runs with HOME set to the account dir'
 [linux] stdout '! agy may keep this account.s login in the OS keyring'
 [darwin] ! stdout 'agy may keep'
 
+# Layer 1 is the named hook "squadrn" in the account's .gemini/config/hooks.json, on the tools that
+# run commands; the user's other named hooks stay. agy runs it without a trust step.
+! exec squadrn doctor agy/work
+stdout '✗ push guard hook not installed \(no git push guard\)  → srn account repair agy/work'
+mkdir home/.agy-work/.gemini/config
+cp my-hooks.json home/.agy-work/.gemini/config/hooks.json
+env SQUADRN_MARKETPLACE=$REPO_ROOT
+exec squadrn account repair agy/work --no-login -y
+grep '"squadrn": \{' home/.agy-work/.gemini/config/hooks.json
+grep '"matcher": "\^\(run_command\|manage_task\)\$"' home/.agy-work/.gemini/config/hooks.json
+grep '"command": "\\".*/plugin/bin/squadrn-hook\\" guard-git --agent agy"' home/.agy-work/.gemini/config/hooks.json
+grep '"timeout": 5' home/.agy-work/.gemini/config/hooks.json
+grep '"command": "say done"' home/.agy-work/.gemini/config/hooks.json
+! exec squadrn doctor agy/work
+stdout '✓ push guard hook installed$'
+exec squadrn account repair agy/work --no-login -y
+stdout '^✓ agy/work is up to date$'
+
+# A hooks.json agy cannot parse turns every hook in it off: squadrn never writes over it, and
+# doctor fails. So does a parse error agy logged since the file last changed.
+cp broken.json home/.agy-work/.gemini/config/hooks.json
+! exec squadrn account repair agy/work --no-login -y
+stdout '✗ set up shared files and the push guard failed: .*hooks.json is not a JSON object agy can read .*; fix or remove it$'
+cmp home/.agy-work/.gemini/config/hooks.json broken.json
+! exec squadrn doctor agy/work
+stdout '✗ push guard hook not run by agy \(hooks.json invalid, the hook turned off or changed\) \(no git push guard\)'
+stdout '! .*hooks.json is not a JSON object agy can read'
+rm home/.agy-work/.gemini/config/hooks.json
+exec squadrn account repair agy/work --no-login -y
+mkdir home/.agy-work/.gemini/antigravity-cli/log
+cp parse-error.log home/.agy-work/.gemini/antigravity-cli/log/cli-1.log
+! exec squadrn doctor agy/work
+stdout '! agy could not parse .*hooks.json and ignores every hook in it \(see .*cli-1.log\)'
+env SQUADRN_MARKETPLACE=
+
 # main is the user's own home: it exists once ~/.gemini/antigravity-cli does, which alone does
 # not make a Gemini CLI account. Its login is in the OS keyring: agy -p /usage tells, and is killed
 # at once on "Authentication required" (it would wait 60 s).
@@ -131,3 +166,9 @@ exists home/.gemini/antigravity-cli
 -- node.sh --
 #!/bin/sh
 echo v22.3.0
+-- my-hooks.json --
+{"mine": {"Stop": [{"type": "command", "command": "say done"}]}}
+-- broken.json --
+{"mine": {"Stop": [
+-- parse-error.log --
+I1202 10:00:00 hooks.go:51] Failed to parse hooks file /x/.gemini/config/hooks.json: unexpected end of JSON input

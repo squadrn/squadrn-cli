@@ -80,6 +80,36 @@ stderr 'does not know the read_file tool'
 stdin gemini-bad.json
 ! exec squadrn hook guard-git --no-ask --agent gemini
 stderr 'invalid hook input'
+# agy replies in its own form: deny, force_ask (a cached "always allow" does not waive it) and
+# nothing on allow. Input typed into a running shell (manage_task send_input) is judged line by
+# line; other manage_task actions pass. Input the guard cannot read blocks: deny and exit 2.
+stdin agy-force.json
+exec squadrn hook guard-git --agent agy
+stdout '^\{"decision":"deny","reason":"squadrn guard: force push is not allowed \(-f\)"\}$'
+stdin agy-dynamic.json
+exec squadrn hook guard-git --agent agy
+stdout '"decision":"force_ask"'
+stdin agy-allow.json
+exec squadrn hook guard-git --agent agy
+! stdout .
+! stderr .
+stdin agy-send.json
+exec squadrn hook guard-git --agent agy
+stdout '"decision":"deny".*force push'
+stdin agy-send-ls.json
+exec squadrn hook guard-git --agent agy
+! stdout .
+stdin agy-task.json
+exec squadrn hook guard-git --agent agy
+! stdout .
+stdin agy-renamed.json
+! exec squadrn hook guard-git --agent agy
+stdout '"decision":"deny","reason":"squadrn guard: guard received invalid hook input"'
+exec sh -c 'squadrn hook guard-git --agent agy < agy-renamed.json >/dev/null 2>&1; echo $?'
+stdout '^2$'
+stdin gemini-bad.json
+! exec squadrn hook guard-git --agent agy
+stdout '"decision":"deny"'
 # Claude Code and Codex keep their JSON reply with --agent.
 stdin codex-force.json
 exec squadrn hook guard-git --no-ask --agent codex
@@ -253,6 +283,20 @@ protected_branches = [
 not json
 -- configchange.json --
 {"hook_event_name":"ConfigChange","source":"user_settings","file_path":"/x/settings.json"}
+-- agy-force.json --
+{"cwd":"feat","hookEventName":"PreToolUse","conversationId":"c","stepIdx":3,"toolCall":{"id":"1","name":"run_command","args":{"CommandLine":"git push -f origin feat-x","WaitMsBeforeAsync":0,"toolSummary":"push"}}}
+-- agy-dynamic.json --
+{"cwd":"feat","hookEventName":"PreToolUse","toolCall":{"name":"run_command","args":{"CommandLine":"git push origin \"$BRANCH\""}}}
+-- agy-allow.json --
+{"cwd":"feat","hookEventName":"PreToolUse","toolCall":{"name":"run_command","args":{"CommandLine":"ls -la"}}}
+-- agy-send.json --
+{"cwd":"feat","hookEventName":"PreToolUse","toolCall":{"name":"manage_task","args":{"Action":"send_input","TaskId":"t","Input":"echo hi\ngit push --force origin feat-x\n"}}}
+-- agy-send-ls.json --
+{"cwd":"feat","hookEventName":"PreToolUse","toolCall":{"name":"manage_task","args":{"Action":"send_input","TaskId":"t","Input":"ls\n"}}}
+-- agy-task.json --
+{"cwd":"feat","hookEventName":"PreToolUse","toolCall":{"name":"manage_task","args":{"Action":"kill","TaskId":"t"}}}
+-- agy-renamed.json --
+{"cwd":"feat","hookEventName":"PreToolUse","toolCall":{"name":"run_command","args":{"Command":"git push -f origin main"}}}
 -- gemini-force.json --
 {"session_id":"s","transcript_path":"/t","cwd":".","hook_event_name":"BeforeTool","timestamp":"2026-11-21T00:00:00Z","tool_name":"run_shell_command","tool_input":{"command":"git push -f origin feat-x","description":"push","dir_path":"."}}
 -- gemini-dynamic.json --

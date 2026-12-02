@@ -10,6 +10,9 @@ var (
 	_ provider.LogoutHinter    = CLI{}
 	_ provider.CredentialStore = CLI{}
 	_ provider.Diagnoser       = CLI{}
+	_ provider.GuardInstaller  = CLI{}
+	_ provider.GuardHook       = Guard{}
+	_ provider.GuardReplier    = Guard{}
 )
 
 func init() {
@@ -22,5 +25,6 @@ func init() {
 			c.ExtraEnv = extraEnv
 			return c, nil
 		},
+		Guard: Guard{},
 	})
 }

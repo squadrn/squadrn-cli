@@ -449,6 +449,9 @@ type ToolCall struct {
 	Command, Dir, Shell string
 	// Tool names the tool for messages.
 	Tool string
+	// Input: Command is input typed into a running program, maybe a shell (agy's send_input),
+	// judged line by line where it does not parse as one script.
+	Input bool
 }
 
 // GuardHook is the pre-tool hook of a CLI: how its payload names the command and how it reads a
@@ -458,6 +461,15 @@ type GuardHook interface {
 	// Block is the reply that stops the call: what to print on stdout and stderr, and the exit
 	// code (Gemini: exit 2 with the reason on stderr).
 	Block(reason string) (stdout, stderr string, code int)
+}
+
+// GuardReplier is a GuardHook that replies in its CLI's own form beyond a block (agy). Ask asks
+// the user (agy: force_ask, which a cached "always allow" does not waive); without it an ask is
+// written in Claude Code's form. Fail is the reply when the guard itself fails (unreadable input,
+// a crash), which then blocks instead of asking.
+type GuardReplier interface {
+	Ask(reason string) (stdout, stderr string, code int)
+	Fail(reason string) (stdout, stderr string, code int)
 }
 
 // HookEvents turns the payload of the CLI's notification hooks into an event (ADR 0012). An
@@ -586,6 +598,10 @@ var Antigravity = Spec{
 	Subcommands: []string{"acp", "agent", "agents", "changelog", "install", "mcp", "mic-serve", "models", "plugin", "plugins", "remote-control", "update"},
 	Credentials: []string{filepath.Join("antigravity-cli", "antigravity-oauth-token")},
 	InstallHint: "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+	// The guard is the named hook "squadrn" squadrn writes into each account's
+	// .gemini/config/hooks.json; agy ignores the whole file when it cannot parse it.
+	GuardOff: "not run by agy (hooks.json invalid, the hook turned off or changed)",
+	Caps:     Caps{Plugins: true},
 }
 
 var registry = []Spec{Claude, Codex, Gemini, Antigravity}

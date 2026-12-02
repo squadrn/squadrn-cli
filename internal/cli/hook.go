@@ -192,16 +192,20 @@ func parseGuardArgs(args []string) (noAsk bool, gh provider.GuardHook, ok bool) 
 }
 
 // guardGit is the pre-tool layer; it returns the hook's exit code. Any failure becomes "ask": a
-// hook that errors or prints nothing lets the tool call through. noAsk is for a CLI whose hooks
+// hook that errors or prints nothing lets the tool call through. A CLI whose hook fails closed
+// and has its own replies (provider.GuardReplier: agy) blocks instead. noAsk is for a CLI whose hooks
 // cannot ask (Codex, Gemini: "ask" lets the call through), where asking becomes denying. gh reads
 // the payload and blocks in the CLI's own form (nil: Claude Code's).
 func (h hookEnv) guardGit(noAsk bool, gh provider.GuardHook) (code int) {
 	var d guard.Decision
 	cwd, cmd := "", ""
+	// failed: the guard itself failed; a CLI with its own replies blocks then (agy, ADR 0016).
+	failed := false
 	home, _ := config.Home()
 	defer func() {
 		if r := recover(); r != nil {
 			d = guard.Decision{Verdict: guard.Ask, Reason: fmt.Sprintf("guard crashed (%v); confirm this command manually", r)}
+			failed = true
 		}
 		if d.Verdict == guard.Allow {
 			return
@@ -219,6 +223,17 @@ func (h hookEnv) guardGit(noAsk bool, gh provider.GuardHook) (code int) {
 			code = c
 			return
 		}
+		if r, ok := gh.(provider.GuardReplier); ok {
+			reply := r.Ask
+			if failed {
+				reply = r.Fail
+			}
+			out, errOut, c := reply("squadrn guard: " + d.Reason)
+			_, _ = io.WriteString(h.stdout, out)
+			_, _ = io.WriteString(h.stderr, errOut)
+			code = c
+			return
+		}
 		h.writeDecision(d)
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), hookDeadline)
@@ -226,12 +241,14 @@ func (h hookEnv) guardGit(noAsk bool, gh provider.GuardHook) (code int) {
 	raw, err := h.readInput()
 	if err != nil {
 		d = guard.Decision{Verdict: guard.Ask, Reason: "guard cannot read the hook input"}
+		failed = true
 		return exitOK
 	}
 	var call provider.ToolCall
 	if gh != nil {
 		if call, err = gh.ParseTool(raw); err != nil {
 			d = guard.Decision{Verdict: guard.Ask, Reason: "guard received invalid hook input"}
+			failed = true
 			return exitOK
 		}
 	} else {
@@ -255,11 +272,16 @@ func (h hookEnv) guardGit(noAsk bool, gh provider.GuardHook) (code int) {
 	g, cfgErr := hookGuard("")
 	if g.Git == nil {
 		d = guard.Decision{Verdict: guard.Ask, Reason: "guard cannot locate the home directory"}
+		failed = true
 		return exitOK
 	}
 	switch call.Shell {
 	case provider.ShellSh:
-		d = g.Decide(ctx, cmd, cwd)
+		if call.Input {
+			d = g.DecideInput(ctx, cmd, cwd)
+		} else {
+			d = g.Decide(ctx, cmd, cwd)
+		}
 	case provider.ShellPowerShell:
 		d = g.DecidePowerShell(ctx, cmd, cwd)
 	default:

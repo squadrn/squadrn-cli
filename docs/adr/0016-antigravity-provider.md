@@ -251,7 +251,11 @@ Still open, not blocking the core:
 1. **P0** done (above); 9 and 10 remain.
 2. **Core**: `HomeEnv`/`MainState`, the home-restoring environment (§2), file auth, login, logout,
    credential check, doctor (layer-2 status, shared-keyring warning), fake `agy`, `agy.txtar`.
-3. **Guard**: the named hook, `--agent agy` with `force_ask`, the shim's fail-closed reply.
+3. **Guard** done: the named hook, `--agent agy` with `force_ask`, the shim's fail-closed reply.
+   Input the guard cannot read is denied with exit 2 (`provider.GuardReplier.Fail`); `send_input`
+   is judged as one script when it parses, else line by line (`guard.DecideInput`). Not verified
+   against agy itself: how `force_ask` behaves under `--dangerously-skip-permissions` and in `-p`
+   mode, and the shell `run_command` uses on Windows (squadrn judges it as PowerShell).
 4. **Notifications and usage**.
 5. **Profiles, MCP, swap**.
 

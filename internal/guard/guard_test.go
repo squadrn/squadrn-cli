@@ -491,6 +491,34 @@ func TestDecideOutsideRepository(t *testing.T) {
 	}
 }
 
+func TestDecideInput(t *testing.T) {
+	r := newRepos(t)
+	g := newGuard(r)
+	for _, tt := range []struct {
+		want  Verdict
+		input string
+	}{
+		{Allow, ""},
+		{Allow, "ls -la\n"},
+		{Allow, "git status\r\ngit push origin feat-x\r\n"},
+		{Deny, "git push origin main\n"},
+		{Deny, "ls\ngit push -f\n"},
+		{Deny, "cd " + r.main + "\ngit push\n"},
+		// A line that does not parse does not hide a push on another line, and asks itself.
+		{Deny, "echo 'unclosed\ngit push origin main\n"},
+		{Ask, "echo 'unclosed\ngit push origin feat-x\n"},
+		{Ask, "git push origin \"$B\n"},
+		{Ask, "export GIT_CONFIG_COUNT=0\ngit push origin feat-x\n"},
+	} {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		d := g.DecideInput(ctx, tt.input, r.feat)
+		cancel()
+		if d.Verdict != tt.want {
+			t.Errorf("%q: got %s (%s), want %s", tt.input, d.Verdict, d.Reason, tt.want)
+		}
+	}
+}
+
 func TestGitHooksOffAsksForHooksPathOverride(t *testing.T) {
 	r := newRepos(t)
 	g := newGuard(r)

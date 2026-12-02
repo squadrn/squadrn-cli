@@ -503,7 +503,7 @@ func TestDecideInput(t *testing.T) {
 		{Allow, "git status\r\ngit push origin feat-x\r\n"},
 		{Deny, "git push origin main\n"},
 		{Deny, "ls\ngit push -f\n"},
-		{Deny, "cd " + r.main + "\ngit push\n"},
+		{Deny, "cd '" + r.main + "'\ngit push\n"},
 		// A line that does not parse does not hide a push on another line, and asks itself.
 		{Deny, "echo 'unclosed\ngit push origin main\n"},
 		{Ask, "echo 'unclosed\ngit push origin feat-x\n"},

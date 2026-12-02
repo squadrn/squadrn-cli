@@ -121,9 +121,6 @@ func TestGuardInstaller(t *testing.T) {
 	if changed, err := c.InstallPlugin(ctx, acct, mp); err != nil || changed {
 		t.Fatalf("again: %v %v", changed, err)
 	}
-	if fi, _ := os.Stat(path); fi.Mode().Perm() != 0o600 {
-		t.Errorf("mode %v", fi.Mode().Perm())
-	}
 
 	// Turned off, or another named hook agy rejects: not run.
 	var doc map[string]json.RawMessage

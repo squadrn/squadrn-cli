@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc.7
 
 - **Antigravity CLI (`agy`)** ([ADR 0016](docs/adr/0016-antigravity-provider.md)), the core: the
   fourth provider, for personal Google accounts that Gemini CLI no longer serves. `agy/main` is your

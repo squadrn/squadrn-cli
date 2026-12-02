@@ -58,7 +58,7 @@ func TestMain(m *testing.M) {
 // scriptEnv lists the variables Setup controls; exitcode forwards them to its child.
 var scriptEnv = []string{
 	"HOME", "PATH", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "GEMINI_CLI_HOME", "GEMINI_FORCE_ENCRYPTED_FILE_STORAGE", "GOOGLE_APPLICATION_CREDENTIALS", "GEMINI_API_KEY",
-	"SQUADRN_MARKETPLACE", "SQUADRN_SHARED_MCP", "SQUADRN_REPO", "SQUADRN_TEST_SIGNERS", "SQUADRN_TEST_VERSION", "SQUADRN_TEST_TTY", "SQUADRN_TEST_API", "SQUADRN_TEST_NOTIFY", "GH_TOKEN", "GITHUB_TOKEN", "USERPROFILE", "FAKE_HOLD", "FAKE_NOREG", "FAKE_LOGIN_FAILS", "FAKE_LOGIN_WAIT", "FAKE_VERSION", "XDG_STATE_HOME", "TMUX", "TMUX_TMPDIR", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM",
+	"SQUADRN_MARKETPLACE", "SQUADRN_SHARED_MCP", "SQUADRN_REPO", "SQUADRN_TEST_SIGNERS", "SQUADRN_TEST_VERSION", "SQUADRN_TEST_TTY", "SQUADRN_TEST_API", "SQUADRN_TEST_NOTIFY", "GH_TOKEN", "GITHUB_TOKEN", "USERPROFILE", "FAKE_HOLD", "FAKE_NOREG", "FAKE_LOGIN_FAILS", "FAKE_LOGIN_WAIT", "FAKE_VERSION", "FAKE_AGY_KEYRING", "XDG_STATE_HOME", "TMUX", "TMUX_TMPDIR", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM",
 	"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL",
 }
 
@@ -119,14 +119,14 @@ func TestScript(t *testing.T) {
 				}
 			}
 			if runtime.GOOS != "windows" {
-				// codex and gemini are installed by the scripts that use them (cp $CODEX_FAKE
+				// codex, gemini and agy are installed by the scripts that use them (cp $CODEX_FAKE
 				// bin/codex): without them on PATH, the optional providers stay out of every other
 				// script's output.
 				self, err := os.Executable()
 				if err != nil {
 					return err
 				}
-				for _, name := range []string{"codex", "gemini"} {
+				for _, name := range []string{"codex", "gemini", "agy"} {
 					fake := filepath.Join(env.WorkDir, "fake-"+name)
 					wrapper := "#!/bin/sh\nFAKE_AGENT=" + name + " exec '" + strings.ReplaceAll(self, "'", `'\''`) + "' \"$@\"\n"
 					if err := os.WriteFile(fake, []byte(wrapper), 0o755); err != nil {

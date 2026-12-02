@@ -27,6 +27,9 @@ type Options struct {
 	// Stdout, when set, also receives stdout as it is produced (a client reading replies to what
 	// it writes on Stdin).
 	Stdout io.Writer
+	// Stderr, when set, also receives stderr as it is produced (a caller that cancels on what the
+	// program says).
+	Stderr io.Writer
 }
 
 // Output runs name with args and returns stdout. On failure the error carries the trimmed
@@ -37,6 +40,9 @@ func Output(ctx context.Context, opts Options, name string, args ...string) ([]b
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if opts.Stdout != nil {
 		cmd.Stdout = io.MultiWriter(&stdout, opts.Stdout)
+	}
+	if opts.Stderr != nil {
+		cmd.Stderr = io.MultiWriter(&stderr, opts.Stderr)
 	}
 	err := run(cmd)
 	if err != nil {

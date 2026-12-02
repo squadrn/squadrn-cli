@@ -276,7 +276,7 @@ func (e Env) version(ctx context.Context, spec provider.Spec) (string, []Check) 
 		return spec.Binary, nil
 	}
 	vctx, cancel := context.WithTimeout(ctx, e.Timeout)
-	b, err := ag.Output(vctx, "", "--version")
+	b, err := provider.Version(vctx, ag)
 	cancel()
 	v := strings.TrimSpace(string(b))
 	var notes []Check
@@ -594,6 +594,8 @@ func (e Env) account(ctx context.Context, a account.Account) []Check {
 		out = append(out, bad(g, Fail, "login status unavailable: "+err.Error(), ""))
 	case !s.LoggedIn:
 		out = append(out, bad(g, Fail, "not logged in", e.Command+" account login "+a.Label()))
+	case s.Email == "" && s.AuthMethod != "":
+		out = append(out, ok(g, "logged in ("+s.AuthMethod+")"))
 	default:
 		out = append(out, ok(g, "logged in as "+s.Email))
 	}
@@ -671,7 +673,7 @@ func (e Env) links(a account.Account, g string) []Check {
 	}
 	out = append(out, e.accountSettings(a, g)...)
 	for _, item := range a.Spec.Shared {
-		src := filepath.Join(e.Store.MainDir(a.Spec), item)
+		src := filepath.Join(e.Store.MainState(a.Spec), item)
 		if _, err := os.Stat(src); err != nil {
 			continue
 		}
@@ -712,7 +714,7 @@ func (e Env) accountSettings(a account.Account, g string) []Check {
 	fix := e.Command + " account repair " + a.Label()
 	name := a.Spec.Settings
 	path := account.SettingsPath(a)
-	if account.LinksTo(path, filepath.Join(e.Store.MainDir(a.Spec), name)) {
+	if account.LinksTo(path, filepath.Join(e.Store.MainState(a.Spec), name)) {
 		return []Check{bad(g, Warn, name+" is still a link to main's (it becomes the account's own copy at the next start)", fix)}
 	}
 	m, recorded, err := account.ReadManaged(a.Dir)

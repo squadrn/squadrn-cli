@@ -31,6 +31,8 @@ func TestStateDir(t *testing.T) {
 		{s.account(provider.Claude, "work"), "/h/.claude-work", []string{"/h/.claude-work/.credentials.json"}},
 		{s.account(homeSpec, Main), "/h/.gem", []string{"/h/.gem/oauth.json", "/h/.gem/accounts.json"}},
 		{s.account(homeSpec, "work"), "/h/.gem-work/.gem", []string{"/h/.gem-work/.gem/oauth.json", "/h/.gem-work/.gem/accounts.json"}},
+		{s.account(provider.Antigravity, Main), "/h/.gemini", []string{"/h/.gemini/antigravity-cli/antigravity-oauth-token"}},
+		{s.account(provider.Antigravity, "work"), "/h/.agy-work/.gemini", []string{"/h/.agy-work/.gemini/antigravity-cli/antigravity-oauth-token"}},
 	} {
 		if got := filepath.ToSlash(tt.a.StateDir()); !strings.HasSuffix(got, tt.state) {
 			t.Errorf("%s: StateDir = %s, want %s", tt.a.Label(), got, tt.state)
@@ -158,5 +160,39 @@ func TestSyncSettingsDropsSquadrnHooksFromMain(t *testing.T) {
 	b, _ = os.ReadFile(SettingsPath(a))
 	if !strings.Contains(string(b), "/mine/squadrn-hook") || !strings.Contains(string(b), `"model"`) {
 		t.Fatalf("account settings = %s", b)
+	}
+}
+
+// gemini/main and agy/main share ~/.gemini: each exists only through its own files.
+func TestSharedMainDir(t *testing.T) {
+	home := t.TempDir()
+	s := Store{Home: home, DefaultProvider: "claude", Providers: []provider.Spec{provider.Claude, provider.Gemini, provider.Antigravity}}
+	has := func(label string) bool { _, err := s.Get(label); return err == nil }
+	mk := func(rel string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(home, rel), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if has("gemini/main") || has("agy/main") {
+		t.Fatal("main accounts without their dirs")
+	}
+	mk(".gemini/antigravity-cli")
+	mk(".gemini/config")
+	if err := os.WriteFile(filepath.Join(home, ".gemini", "GEMINI.md"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !has("agy/main") || has("gemini/main") {
+		t.Errorf("agy's files alone: agy/main %v, gemini/main %v", has("agy/main"), has("gemini/main"))
+	}
+	if got := s.MainState(provider.Antigravity); got != filepath.Join(home, ".gemini") {
+		t.Errorf("MainState(agy) = %s", got)
+	}
+	mk(".gemini/tmp")
+	if !has("gemini/main") {
+		t.Error("gemini/main with its own files does not exist")
+	}
+	if a, ok := s.ByConfigDir(provider.Antigravity, home); !ok || !a.IsMain() {
+		t.Errorf("ByConfigDir(agy, $HOME) = %v, %v; want main", a.Label(), ok)
 	}
 }

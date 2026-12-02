@@ -63,6 +63,16 @@ func TestPortableOutputOnFailure(t *testing.T) {
 	}
 }
 
+func TestPortableStderrTee(t *testing.T) {
+	bin, opts := helper(t, "fail")
+	var tee strings.Builder
+	opts.Stderr = &tee
+	_, err := Output(context.Background(), opts, bin)
+	if strings.TrimSpace(tee.String()) != "boom" || err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Fatalf("tee %q, err %v", tee.String(), err)
+	}
+}
+
 func TestPortableOptions(t *testing.T) {
 	bin, opts := helper(t, "env")
 	dir := t.TempDir()

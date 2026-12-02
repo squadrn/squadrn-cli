@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- **Antigravity CLI (`agy`)** ([ADR 0016](docs/adr/0016-antigravity-provider.md)), the core: the
+  fourth provider, for personal Google accounts that Gemini CLI no longer serves. `agy/main` is your
+  own home (it exists once `~/.gemini/antigravity-cli` does; `~/.gemini` stays shared with Gemini
+  CLI, and neither provider takes the other's files for an account); `agy/<name>` is
+  `~/.agy-<name>`, run with `HOME` set to it, since agy cannot relocate its config. For those
+  accounts squadrn points `GIT_CONFIG_GLOBAL`, `GH_CONFIG_DIR`, `XDG_CONFIG_HOME`,
+  `NPM_CONFIG_USERCONFIG`, `CARGO_HOME`, `RUSTUP_HOME` and `GOPATH` back at your home when they
+  are unset and their target exists. Login is `agy -p /usage` (no model request); another
+  account is logged in while its `antigravity-oauth-token` exists, main is asked through
+  `/usage`; `account logout` trashes the token file (main: run agy, then `/logout`). A login that
+  went to a shared OS keyring instead of the token file is reported, and `doctor` warns on Linux
+  and Windows that agy accounts may share one login. The push guard hook, notifications, usage,
+  profiles, MCP and swap come in later phases.
+- `doctor`, `setup` and `account add` read each agent CLI's version in a throwaway home:
+  `gemini --version` created `~/.gemini` (and `agy --version` `~/.gemini/antigravity-cli`), which
+  made a main account appear.
+
 ## 1.0.0-rc.6
 
 - **Gemini CLI and personal accounts:** since 2026-06-18 Google refuses Gemini CLI for personal

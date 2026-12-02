@@ -631,3 +631,31 @@ func TestNotifications(t *testing.T) {
 		}
 	}
 }
+
+// stateAgent creates its state dir in the account it runs as, like gemini and agy on any run.
+type stateAgent struct {
+	fakeAgent
+	home string
+}
+
+func (s stateAgent) Output(_ context.Context, configDir string, _ ...string) ([]byte, error) {
+	if configDir == "" {
+		configDir = s.home
+	}
+	if err := os.MkdirAll(filepath.Join(configDir, ".gemini"), 0o700); err != nil {
+		return nil, err
+	}
+	return []byte("0.70.0\n"), nil
+}
+
+// The version probe runs in a throwaway account: it cannot create the main account.
+func TestVersionProbeLeavesMainAlone(t *testing.T) {
+	e := env(t, fakeAgent{}, nil)
+	e.Agent = func(provider.Spec) (provider.Agent, error) { return stateAgent{home: e.Store.Home}, nil }
+	if name, _ := e.version(context.Background(), provider.Gemini); name != "gemini 0.70.0" {
+		t.Errorf("name = %q", name)
+	}
+	if _, err := os.Stat(filepath.Join(e.Store.Home, ".gemini")); !os.IsNotExist(err) {
+		t.Errorf("--version created ~/.gemini: %v", err)
+	}
+}

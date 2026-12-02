@@ -2,6 +2,7 @@
 package all
 
 import (
+	_ "github.com/squadrn/squadrn-cli/internal/provider/agy"
 	_ "github.com/squadrn/squadrn-cli/internal/provider/claude"
 	_ "github.com/squadrn/squadrn-cli/internal/provider/codex"
 	_ "github.com/squadrn/squadrn-cli/internal/provider/gemini"

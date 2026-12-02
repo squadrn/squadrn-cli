@@ -1,0 +1,133 @@
+[windows] skip 'Unix script: sh, symlinks or mode bits'
+# Antigravity CLI accounts (ADR 0016): another account is a HOME (~/.agy-<name>, state in .gemini/),
+# main is the user's own home sharing ~/.gemini with Gemini CLI; file-based auth for other
+# accounts, a /usage probe for main.
+
+# Without agy on PATH and without agy accounts, agy stays out of the way.
+cp empty home/.claude/.loggedin
+! exec squadrn doctor
+! stdout 'agy not on PATH|✓ agy|^account agy'
+cp $AGY_FAKE bin/agy
+cp $GEMINI_FAKE bin/gemini
+cp node.sh bin/node
+chmod 755 bin/node
+
+# doctor reads each CLI's version in a throwaway home: agy and gemini create their state dirs on
+# any run, which would make agy/main and gemini/main exist.
+! exec squadrn doctor
+stdout '✓ agy 1.5.18'
+stdout '✓ gemini 0.70.0'
+! exists home/.gemini
+! stdout '^account (agy|gemini)/main'
+
+# Another account is a home: squadrn's files in it, agy's in its .gemini/. No settings of its own
+# yet (profiles come later).
+exec squadrn account add agy/work --no-login -y
+stdout '^Antigravity CLI 1.5.18 · new account agy/work → ~/.agy-work$'
+stdout '^✓ created ~/.agy-work \(private\)$'
+! stdout 'settings|profile'
+stdout 'log in: srn account login agy/work'
+exists home/.agy-work/.squadrn-account
+! exists home/.gemini
+exec squadrn account ls
+stdout '^agy/work +no +- +~/.agy-work$'
+! stdout 'agy/main|gemini/main'
+
+# The login is `agy -p /usage`, as the account; logged in while the token file exists.
+exec squadrn account login agy/work
+stdout '^logged in to agy/work$'
+grep 'home=.*/home/.agy-work args=-p /usage --output-format text$' home/calls.log
+exists home/.agy-work/.gemini/antigravity-cli/antigravity-oauth-token
+exec squadrn account ls
+stdout '^agy/work +yes +- +~/.agy-work$'
+
+# Sessions of another account run with HOME set to it, and the user's tools pointed back at the
+# real home where a variable is unset and its target exists; main runs with nothing changed.
+mkdir home/.config/gh home/.cargo
+cp empty home/.gitconfig
+env GIT_CONFIG_GLOBAL= GH_CONFIG_DIR=
+exec squadrn agy/work -p hi
+stdout '^home=.*/home/.agy-work args=-p hi$'
+stdout '^env GIT_CONFIG_GLOBAL=.*/home/.gitconfig GH_CONFIG_DIR=.*/home/.config/gh XDG_CONFIG_HOME=.*/home/.config CARGO_HOME=.*/home/.cargo$'
+! stdout 'GOPATH|RUSTUP_HOME|NPM_CONFIG'
+env GIT_CONFIG_GLOBAL=/dev/null
+
+# Logout moves the token file to the trash.
+exec squadrn account logout agy/work
+stdout '^moved the login files of agy/work to the trash'
+! exists home/.agy-work/.gemini/antigravity-cli/antigravity-oauth-token
+exec squadrn account ls
+stdout '^agy/work +no '
+exec squadrn account logout agy/work
+stdout '^agy/work holds no login$'
+
+# A login agy keeps in a shared OS keyring (no token file) is reported, and doctor marks it.
+env FAKE_AGY_KEYRING=1
+! exec squadrn account login agy/work
+stderr 'agy/work may share its login with other accounts: the last login went to the OS keyring'
+stderr 'agy/work is still not logged in'
+! exec squadrn doctor agy/work
+stdout '✗ credentials may be shared with other accounts: the last login went to the OS keyring'
+env FAKE_AGY_KEYRING=
+rm home/.fake-agy-keyring
+exec squadrn account login agy/work
+! stderr .
+! exists home/.agy-work/.squadrn-keyring-login
+
+# doctor: the version, the login, credentials in the account, the home it runs with; layer 2
+# applies (agy leaves core.hooksPath alone). On Linux the account's login may be shared.
+! exec squadrn doctor agy/work
+stdout '^account agy/work$'
+stdout '✓ logged in \(Google account\)'
+stdout '✓ credentials kept in ~/.agy-work/.gemini$'
+stdout '✓ runs with HOME set to the account dir'
+! stdout 'layer-2'
+[linux] stdout '! agy may keep this account.s login in the OS keyring'
+[darwin] ! stdout 'agy may keep'
+
+# main is the user's own home: it exists once ~/.gemini/antigravity-cli does, which alone does
+# not make a Gemini CLI account. Its login is in the OS keyring: agy -p /usage tells, and is killed
+# at once on "Authentication required" (it would wait 60 s).
+exec squadrn account add agy/main --no-login -y
+exists home/.gemini/antigravity-cli
+exec squadrn account ls
+stdout '^agy/main +no +- +~/.gemini/antigravity-cli$'
+! stdout 'gemini/main'
+exec squadrn account login agy/main
+stdout '^logged in to agy/main$'
+grep 'home=<real> args=-p /usage --output-format text$' home/calls.log
+exec squadrn account ls
+stdout '^agy/main +yes '
+exec squadrn agy/main -p hi
+stdout '^home=<real> args=-p hi$'
+! stdout 'CARGO_HOME|GH_CONFIG_DIR'
+# No logout from the command line for main.
+exec squadrn account logout agy/main
+stdout '^agy/main: agy cannot log out from the command line: run agy, then /logout$'
+exists home/.fake-agy-keyring
+
+# Other providers' accounts never take agy's files for theirs, and agy's token files are other
+# accounts' credentials.
+exec squadrn account add gemini/work --no-login -y
+! stdout 'GEMINI.md|antigravity'
+! exists home/.gemini-work/.gemini/antigravity-cli
+exec squadrn account ls
+! stdout 'gemini/main'
+exec squadrn account add claude/work --no-usage --no-login -y
+grep '"Read\(~/.agy-work/.gemini/antigravity-cli/antigravity-oauth-token\)"' home/.claude-work/settings.json
+grep '"Read\(~/.gemini/antigravity-cli/antigravity-oauth-token\)"' home/.claude-work/settings.json
+
+# Renaming keeps the login (it is a file of the account); removing never touches ~/.gemini.
+exec squadrn account rename agy/work job -y
+stdout '^renamed agy/work → agy/job \(~/.agy-job\)$'
+exists home/.agy-job/.gemini/antigravity-cli/antigravity-oauth-token
+exec squadrn account rm agy/job --purge --yes
+! exists home/.agy-job
+! exec squadrn account rm agy/main --yes
+stderr 'agy/main is the main account \(~/.gemini/antigravity-cli\) and cannot be removed'
+exists home/.gemini/antigravity-cli
+
+-- empty --
+-- node.sh --
+#!/bin/sh
+echo v22.3.0

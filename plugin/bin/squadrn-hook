@@ -1,8 +1,9 @@
 #!/bin/sh
 # Plugin hook entrypoint: hands off to `squadrn hook`. The binary is found at its fixed install
-# path first, so it works whatever command name the user chose. Fails closed: when squadrn is
+# path first, so it works whatever command name the user chose, then next to the plugin (agy runs
+# another account's hooks with HOME set to the account dir). Fails closed: when squadrn is
 # missing, git pushes are denied and other git commands are asked about, rather than run unguarded.
-for c in "${XDG_DATA_HOME:-$HOME/.local/share}/squadrn/bin/squadrn" "$(command -v squadrn 2>/dev/null)"; do
+for c in "${XDG_DATA_HOME:-$HOME/.local/share}/squadrn/bin/squadrn" "${0%/*}/../../bin/squadrn" "$(command -v squadrn 2>/dev/null)"; do
   if [ -n "$c" ] && [ -x "$c" ]; then exec "$c" hook "$@"; fi
 done
 if [ "$1" != guard-git ]; then
@@ -12,13 +13,23 @@ fi
 # --no-ask: the agent CLI cannot ask (Codex and Gemini let the call through), so asking becomes
 # denying. A denial is exit 2 with the reason on stderr, which blocks the call in Claude Code, Codex
 # and Gemini CLI alike (Gemini ignores Claude Code's JSON reply).
-noask=
+# agy reads its own reply: force_ask, which a cached "always allow" does not waive; a denial is
+# also exit 2, which blocks there too.
+noask='' agent='' prev=''
 for a in "$@"; do
   [ "$a" = --no-ask ] && noask=1
+  [ "$prev" = --agent ] && agent=$a
+  prev=$a
 done
 decide() {
   if [ -n "$noask" ] && [ "$1" = ask ]; then set -- deny "$2"; fi
   reason="squadrn guard: squadrn is not installed, so $2. Install squadrn or remove the squadrn plugin."
+  if [ "$agent" = agy ]; then
+    if [ "$1" = deny ]; then set -- deny; else set -- force_ask; fi
+    printf '{"decision":"%s","reason":"%s"}\n' "$1" "$reason"
+    [ "$1" = deny ] && { printf '%s\n' "$reason" >&2; exit 2; }
+    return
+  fi
   if [ "$1" = deny ]; then
     printf '%s\n' "$reason" >&2
     exit 2
